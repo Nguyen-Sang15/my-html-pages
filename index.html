@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Độc lập - Tự do - Hạnh phúc</title>
+<style>
+  body { margin: 0; overflow: hidden; background: white; }
+  canvas { display: block; }
+  #muteBtn {
+    position: absolute; top: 16px; right: 16px;
+    background: rgba(0,0,0,0.7); color: white; border: none;
+    padding: 8px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 16px; z-index: 10;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<button id="muteBtn">🔊 Tắt tiếng</button>
+<audio id="bgm" src="nhacnen.mp3" preload="auto" loop></audio>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const bgm = document.getElementById("bgm");
+const muteBtn = document.getElementById("muteBtn");
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+// Nhạc nền
+function tryPlayAudio() {
+  bgm.volume = 0;
+  bgm.muted = false;
+  bgm.play().then(() => {
+    let vol = 0;
+    const fade = setInterval(() => {
+      vol += 0.02;
+      bgm.volume = Math.min(vol, 0.8);
+      if (vol >= 0.8) clearInterval(fade);
+    }, 100);
+  }).catch(() => {
+    document.body.addEventListener("click", tryPlayAudio, { once: true });
+  });
+}
+window.addEventListener("load", tryPlayAudio);
+muteBtn.onclick = () => {
+  bgm.muted = !bgm.muted;
+  muteBtn.textContent = bgm.muted ? "🔇 Bật tiếng" : "🔊 Tắt tiếng";
+};
+
+// ===== Hạt hình và chữ =====
+let particles = [];
+let textParticles = [];
+const img = new Image();
+img.src = "image.png"; // Hình bác Hồ
+
+// tạo hạt
+function createParticle(x, y, color, size, speed = 0.05) {
+  return {
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    tx: x,
+    ty: y,
+    color,
+    size,
+    speed
+  };
+}
+
+// Hạt hình ảnh & chữ
+img.onload = () => {
+  const tempCanvas = document.createElement("canvas");
+  const tctx = tempCanvas.getContext("2d");
+  const scale = 0.6;
+  tempCanvas.width = img.width * scale;
+  tempCanvas.height = img.height * scale;
+  tctx.drawImage(img, 0, 0, tempCanvas.width, tempCanvas.height);
+  const imageData = tctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+
+  for (let y = 0; y < tempCanvas.height; y += 2) {
+    for (let x = 0; x < tempCanvas.width; x += 2) {
+      const index = (y * tempCanvas.width + x) * 4;
+      const r = imageData.data[index];
+      const g = imageData.data[index + 1];
+      const b = imageData.data[index + 2];
+      const brightness = (r + g + b) / 3;
+      if (brightness < 240) {
+        const tx = canvas.width/2 - tempCanvas.width/2 + x;
+        const ty = canvas.height/2 - tempCanvas.height/2 + 30 + y;
+        const color = `rgb(${r},${g},${b})`;
+        particles.push(createParticle(tx, ty, color, 1.2, 0.08)); // hạt hình
+      }
+    }
+  }
+
+  const textCanvas = document.createElement("canvas");
+  const t2 = textCanvas.getContext("2d");
+  textCanvas.width = 1200;
+  textCanvas.height = 150;
+  t2.fillStyle = "black";
+  t2.font = "bold 64px Arial";
+  t2.textAlign = "center";
+  t2.fillText("ĐỘC LẬP - TỰ DO - HẠNH PHÚC", textCanvas.width / 2, 100);
+  const textData = t2.getImageData(0, 0, textCanvas.width, textCanvas.height);
+
+  for (let y = 0; y < textCanvas.height; y += 2) {
+    for (let x = 0; x < textCanvas.width; x += 2) {
+      const i = (y * textCanvas.width + x) * 4;
+      const alpha = textData.data[i + 3];
+      if (alpha > 128) {
+        const tx = canvas.width/2 - textCanvas.width/2 + x;
+        const ty = canvas.height/2 - tempCanvas.height/2 - 117 + y;
+        textParticles.push(createParticle(tx, ty, "black", 1.5, 0.12)); // hạt chữ
+      }
+    }
+  }
+
+  animate();
+};
+
+// Di chuyển hạt hình và chữ
+function moveParticles(arr) {
+  for (let p of arr) {
+    p.x += (p.tx - p.x) * p.speed;
+    p.y += (p.ty - p.y) * p.speed;
+  }
+}
+
+// Animate
+function animate() {
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  moveParticles(particles);
+  moveParticles(textParticles);
+
+  for (let p of particles) {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (let p of textParticles) {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  requestAnimationFrame(animate);
+}
+</script>
+</body>
+</html>
